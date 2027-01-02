@@ -1499,9 +1499,55 @@ if ('serviceWorker' in navigator) {
     let swRegistration = null;
     let isReloadingForSw = false;
     const hadController = Boolean(navigator.serviceWorker.controller);
+    let editModalDirty = false;
+    let nvDirty = false;
+    const hasUnsavedFormData = () => {
+      const regIds = ['r_fecha', 'r_estab', 'r_red', 'r_dist', 'r_peso'];
+      if (regIds.some((id) => (document.getElementById(id)?.value || '').trim() !== '')) return true;
+      if (editModalDirty && Boolean(document.getElementById('e_id')?.value)) return true;
+      if (nvDirty && (document.getElementById('nv_valor')?.value || '').trim() !== '') return true;
+      return false;
+    };
+    document.addEventListener('input', (ev) => {
+      const id = ev.target && ev.target.id;
+      if (id && id.startsWith('e_')) editModalDirty = true;
+      if (id === 'nv_valor') nvDirty = true;
+    });
     const checkUpdate = () => { if (swRegistration) swRegistration.update().catch(() => {}); };
+    function showUpdateBanner() {
+      if (document.getElementById('sw-update-banner')) return;
+      const bar = document.createElement('div');
+      bar.id = 'sw-update-banner';
+      bar.setAttribute('role', 'status');
+      bar.setAttribute('aria-live', 'polite');
+      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:99998;max-width:460px;margin:0 auto;background:#0f172a;color:#ffffff;padding:12px 14px;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:space-between;gap:12px;font:500 14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
+      const msg = document.createElement('span');
+      msg.textContent = 'Hay una nueva versión disponible.';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Actualizar';
+      btn.style.cssText = 'background:#2563eb;color:#ffffff;border:0;border-radius:8px;padding:7px 14px;font:600 13px/1 system-ui,sans-serif;cursor:pointer;';
+      btn.onclick = () => window.location.reload();
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '✕';
+      close.setAttribute('aria-label', 'Cerrar aviso');
+      close.style.cssText = 'background:transparent;color:#cbd5e1;border:0;font-size:16px;padding:4px 6px;cursor:pointer;line-height:1;';
+      close.onclick = () => bar.remove();
+      actions.appendChild(btn);
+      actions.appendChild(close);
+      bar.appendChild(msg);
+      bar.appendChild(actions);
+      (document.body || document.documentElement).appendChild(bar);
+    }
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || isReloadingForSw) return;
+      if (hasUnsavedFormData()) {
+        showUpdateBanner();
+        return;
+      }
       isReloadingForSw = true;
       window.location.reload();
     });
