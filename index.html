@@ -1495,7 +1495,22 @@ document.getElementById('r_año').value = new Date().getFullYear();
 
 // Registrar Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW error:', e));
+  (function () {
+    let swRegistration = null;
+    let isReloadingForSw = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    const checkUpdate = () => { if (swRegistration) swRegistration.update().catch(() => {}); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || isReloadingForSw) return;
+      isReloadingForSw = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => { swRegistration = reg; checkUpdate(); })
+      .catch((e) => console.warn('SW error:', e));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+    window.addEventListener('online', checkUpdate);
+  })();
 }
 
 // Exponer funciones al scope global (necesario por type="module")
